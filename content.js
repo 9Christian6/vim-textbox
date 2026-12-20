@@ -56,9 +56,17 @@
   }
 
   function resetEditor() {
+    cancelCaretRepair();
     restoreCaret();
     state?.prompt?.host.remove();
     state = undefined;
+  }
+
+  function cancelCaretRepair() {
+    if (state?.caretRepair) {
+      clearTimeout(state.caretRepair);
+      state.caretRepair = undefined;
+    }
   }
 
   function extensionActive() {
@@ -736,6 +744,21 @@
     clearPending();
     setMode("normal");
     moveTo(target);
+    // Slate may restore the insertion point after its pending input update.
+    // Only correct that exact rollback, before any subsequent user action.
+    if (state?.editor.matches('[data-slate-editor="true"]') && target !== end) {
+      const session = state;
+      session.caretRepair = setTimeout(() => {
+        session.caretRepair = undefined;
+        if (state !== session || session.mode !== "normal" || !extensionActive() ||
+            focusedEditor()?.active !== session.active) return;
+        const current = richSnapshot(session.editor);
+        if (current.text === updated.text && current.caret === end &&
+            session.editor.getRootNode().getSelection()?.isCollapsed) {
+          current.select(target);
+        }
+      }, 50);
+    }
   }
 
   async function playMacro(name, count) {
@@ -1022,6 +1045,7 @@
 
   function keydown(event) {
     if (!event.isTrusted || !extensionActive()) return;
+    cancelCaretRepair();
     if (!event.repeat) consumedKeys.delete(event.code || event.key);
     if (event.isComposing || event.keyCode === 229) return;
     const focused = focusedEditor();
