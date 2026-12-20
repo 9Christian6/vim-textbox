@@ -56,6 +56,7 @@
   }
 
   function resetEditor() {
+    state?.active.removeEventListener("blur", resetEditor);
     cancelCaretRepair();
     restoreCaret();
     state?.prompt?.host.remove();
@@ -103,10 +104,6 @@
     } else {
       restoreCaret();
     }
-  }
-
-  function onEditorBlur(event) {
-    if (event.currentTarget === state?.active) resetEditor();
   }
 
   function fieldSnapshot(editor) {
@@ -1054,7 +1051,7 @@
     if (state?.active !== active || state.editor !== editor) {
       resetEditor();
       state = { editor, active, kind, mode: "insert", count: 0 };
-      active.addEventListener("blur", onEditorBlur, { once: true });
+      active.addEventListener("blur", resetEditor, { once: true });
     }
     const vimEscape = event.ctrlKey && event.key === "[" && !event.shiftKey;
     const key = vimEscape ? "Escape" : event.key;
@@ -1101,15 +1098,8 @@
       resetEditor();
       return;
     }
-    if (state.mode === "insert" && key !== "Escape") {
-      if (key === "Backspace" && kind === "field" &&
-          (editor.selectionStart > 0 || editor.selectionEnd > 0)) {
-        // Use the browser's undoable deletion without letting page shortcuts swallow the key.
-        consume(event);
-        document.execCommand("delete");
-      }
-      return;
-    }
+    // Let Brave deliver native editing events, including beforeinput for Backspace.
+    if (state.mode === "insert" && key !== "Escape") return;
     if (key !== "Escape" && !graphemeKey(key) && !motionKeys.has(key) && !editingKeys.has(key)) return;
     if (kind === "limited") {
       if (key === "Escape") {
@@ -1166,10 +1156,19 @@
       event.stopImmediatePropagation();
     }
   }, true);
-  window.addEventListener("blur", event => {
-    if (event.target === window) consumedKeys.clear();
+  window.addEventListener("blur", () => {
+    consumedKeys.clear();
+    resetEditor();
+  });
+  window.addEventListener("focus", event => {
+    if (event.isTrusted && state) resetEditor();
   }, true);
   window.addEventListener("pointerdown", event => {
-    if (state?.editor && pathIncludes(event.composedPath(), state.editor)) resetEditor();
+    if (!state || !event.isTrusted || event.button !== 0) return;
+    const path = event.composedPath();
+    if (pathIncludes(path, state.active) ||
+        path.some(node => node instanceof HTMLLabelElement && node.control === state.active)) {
+      resetEditor();
+    }
   }, true);
 })();
