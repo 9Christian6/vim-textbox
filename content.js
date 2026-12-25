@@ -91,15 +91,24 @@
   }
 
   function setMode(mode) {
+    if (state.mode !== mode) restoreCaret();
     state.mode = mode;
     if (mode === "normal" || mode === "replace") {
       if (caretStyle) return;
       const editor = state.active;
       const properties = [["caret-shape", "block"], ["caret-animation", "manual"]];
-      const values = properties.map(([property, value]) => [
-        property, editor.style.getPropertyValue(property), editor.style.getPropertyPriority(property), value,
-      ]);
-      for (const [property, value] of properties) editor.style.setProperty(property, value, "important");
+      if (mode === "normal") {
+        // Catppuccin Mocha: Normal foreground/background and Cursor background.
+        properties.push(["color", "#cdd6f4"], ["background-color", "#1e1e2e"],
+          ["caret-color", "#f5e0dc"]);
+      }
+      const values = properties.map(([property, value]) => {
+        const previous = editor.style.getPropertyValue(property);
+        const priority = editor.style.getPropertyPriority(property);
+        editor.style.setProperty(property, value, "important");
+        // Brave serializes hex colors as rgb() when reading inline styles.
+        return [property, previous, priority, editor.style.getPropertyValue(property)];
+      });
       caretStyle = { editor, values };
     } else {
       restoreCaret();
