@@ -1053,7 +1053,8 @@
       state = { editor, active, kind, mode: "insert", count: 0 };
       active.addEventListener("blur", resetEditor, { once: true });
     }
-    const vimEscape = event.ctrlKey && event.key === "[" && !event.shiftKey;
+    // Vimium C can consume both Escape and Ctrl+[ before our listener runs.
+    const vimEscape = event.ctrlKey && (event.key === ";" || event.key === "[" && !event.shiftKey);
     const key = vimEscape ? "Escape" : event.key;
     if (event.altKey || event.metaKey || event.getModifierState("AltGraph")) return;
     if (event.ctrlKey && !vimEscape) {

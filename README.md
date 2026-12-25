@@ -46,3 +46,5 @@ Vimium C also handles Escape in focused text fields and can intercept the follow
 ```text
 mapKey <esc:i> <f13>
 ```
+
+Keep that line when importing or replacing your Vimium C mappings. If Escape immediately blurs a field, use `Ctrl+;` as an alternate Escape in Vim Textbox. After reloading the extension, refresh existing tabs so Brave loads the new content script.
